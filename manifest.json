@@ -1,0 +1,9 @@
+{
+	"id": "polish-notes",
+	"name": "Polish Notes",
+	"version": "0.1.0",
+	"minAppVersion": "1.13.0",
+	"description": "Local-first AI note formatter. Polishes notes you are writing with Ollama after a pause, with guardrails and one-step undo.",
+	"author": "Himanshu Lohaniwal",
+	"isDesktopOnly": true
+}

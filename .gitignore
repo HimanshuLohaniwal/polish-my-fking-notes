@@ -1,0 +1,21 @@
+# dependencies
+node_modules/
+
+# build output (attached to GitHub releases instead)
+main.js
+*.js.map
+
+# local machine config
+.deploy.json
+.vault-path
+
+# obsidian
+data.json
+.obsidian/
+
+# logs & OS noise
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+coverage/

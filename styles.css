@@ -1,0 +1,60 @@
+/* Polish Notes: diff preview modal */
+
+.modal:has(.polish-notes-diff-modal) {
+	width: min(900px, 92vw);
+}
+
+.polish-notes-diff-modal h2 {
+	margin-bottom: 4px;
+}
+
+.polish-notes-diff-hint {
+	color: var(--text-muted);
+	margin-top: 0;
+}
+
+.polish-notes-diff {
+	max-height: 55vh;
+	overflow: auto;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-s);
+	padding: 8px 0;
+	font-family: var(--font-monospace);
+	font-size: var(--font-ui-small);
+	background: var(--background-primary);
+}
+
+.polish-notes-diff-line {
+	display: flex;
+	gap: 8px;
+	padding: 1px 12px;
+	white-space: pre-wrap;
+	word-break: break-word;
+}
+
+.polish-notes-diff-line.is-add {
+	background: rgba(46, 160, 67, 0.16);
+}
+
+.polish-notes-diff-line.is-remove {
+	background: rgba(248, 81, 73, 0.16);
+}
+
+.polish-notes-diff-line.is-equal {
+	color: var(--text-muted);
+}
+
+.polish-notes-diff-prefix {
+	flex: 0 0 1ch;
+	user-select: none;
+}
+
+.polish-notes-diff-text {
+	flex: 1 1 auto;
+}
+
+.polish-notes-prompt-input {
+	width: 100%;
+	font-family: var(--font-monospace);
+	font-size: var(--font-ui-small);
+}
