@@ -3,7 +3,8 @@
 	"name": "Polish Notes",
 	"version": "0.2.0",
 	"minAppVersion": "1.13.0",
-	"description": "Local-first AI note formatter. Polishes notes you are writing with Ollama after a pause, with guardrails and one-step undo.",
+	"description": "Polish rough Markdown notes into structured academic notes with your local Ollama model, with a diff preview and one-step undo.",
 	"author": "Himanshu Lohaniwal",
+	"authorUrl": "https://github.com/HimanshuLohaniwal",
 	"isDesktopOnly": true
 }

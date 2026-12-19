@@ -62,7 +62,7 @@ export class ReportModal extends Modal {
 		const { contentEl } = this;
 		contentEl.empty();
 		contentEl.addClass('polish-notes-report-modal');
-		contentEl.createEl('h2', { text: 'Last polish report' });
+		new Setting(contentEl).setName('Last polish report').setHeading();
 
 		const report = this.report;
 		const statusText = `${STATUS_TEXT[report.status]}${report.applied && report.status === 'applied' ? ' · changes applied' : ''}`;
@@ -87,7 +87,7 @@ export class ReportModal extends Modal {
 		contentEl.createEl('p', { text: report.message, cls: 'polish-notes-report-message' });
 
 		if (report.failures.length > 0) {
-			contentEl.createEl('h3', { text: 'Sections left unchanged' });
+			new Setting(contentEl).setName('Sections left unchanged').setHeading();
 			const list = contentEl.createEl('ul');
 			for (const failure of report.failures) {
 				list.createEl('li', { text: failure });

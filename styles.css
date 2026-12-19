@@ -13,7 +13,7 @@
 	width: min(900px, 92vw);
 }
 
-.polish-notes-diff-modal h2 {
+.polish-notes-diff-modal .setting-item-heading {
 	margin-bottom: 4px;
 }
 

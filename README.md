@@ -28,6 +28,14 @@ A local-first Obsidian plugin that turns rough lecture notes into polished, acad
 - Obsidian **1.13.0+** (desktop only)
 - [Ollama](https://ollama.com) running locally with at least one model pulled. Default: `qwen2.5-coder:7b` (any installed model works; change it in settings).
 
+## Network use and privacy
+
+- The plugin sends the text of the note being polished **only** to the Ollama server at the URL configured in settings (default `http://localhost:11434`).
+- Nothing is sent anywhere else: no cloud APIs, no telemetry, no analytics, no update checks.
+- YAML frontmatter is never sent to the model. Fenced code blocks, inline code, math, comments, wikilinks/embeds, Markdown links, bare URLs, tags, footnotes, block ids and Templater snippets are replaced with placeholder tokens before the request and restored afterwards.
+- Polished section text and per-note content hashes are cached locally in the plugin's `data.json` inside your vault.
+- Ollama is a separate application that you install and run yourself; this plugin does not install, download or update models.
+
 ## Commands
 
 | Command | What it does |

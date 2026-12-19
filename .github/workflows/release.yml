@@ -38,7 +38,8 @@ jobs:
         with:
           subject-path: |
             main.js
-            ${{ steps.styles.outputs.exists == 'true' && 'styles.css' || '' }}
+            manifest.json
+            styles.css
 
       - name: Create release
         env:

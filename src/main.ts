@@ -85,14 +85,14 @@ export default class PolishNotesPlugin extends Plugin {
 		this.addCommand({
 			id: 'polish-current-note',
 			name: 'Polish current note (preview changes)',
-			callback: () => {
+			editorCallback: () => {
 				void this.polishActiveNote(false);
 			},
 		});
 		this.addCommand({
 			id: 'repolish-current-note',
 			name: 'Re-polish current note (ignore last polished state)',
-			callback: () => {
+			editorCallback: () => {
 				void this.polishActiveNote(true);
 			},
 		});

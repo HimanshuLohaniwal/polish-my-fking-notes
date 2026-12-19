@@ -30,7 +30,7 @@ export class DiffModal extends Modal {
 		const { contentEl } = this;
 		contentEl.empty();
 		contentEl.addClass('polish-notes-diff-modal');
-		contentEl.createEl('h2', { text: 'Preview polished note' });
+		new Setting(contentEl).setName('Preview polished note').setHeading();
 		contentEl.createEl('p', {
 			text: 'Review the changes below, then apply or cancel. Applying can be undone with Ctrl+Z.',
 			cls: 'polish-notes-diff-hint',
