@@ -3,7 +3,7 @@ export interface ChatMessage {
 	content: string;
 }
 
-export type PromptMode = 'note' | 'section';
+export type PromptMode = 'note' | 'section' | 'selection';
 
 /**
  * User-editable base instructions. Mode-specific context (whole note vs one
@@ -286,9 +286,25 @@ export const SECTION_CONTEXT = [
 	'- Do not wrap the output in a code block or add any commentary around it.',
 ].join('\n');
 
+/**
+ * Appended when polishing the text the user selected in the editor.
+ */
+export const SELECTION_CONTEXT = [
+	'',
+	'---',
+	'',
+	'Context for this request: the input is a SELECTED PASSAGE from a larger note, not the whole note. Format only this passage.',
+	'',
+	'- Do not add an H1 (#) title or invent a note title.',
+	'- Keep any existing heading levels as they are. Use H2 (##) or H3 (###) subheadings and bullet points inside the passage only when it contains several distinct ideas.',
+	'- Reformat only the selected text. Do not add an introduction, summary or conclusion, and do not comment on the rest of the note.',
+	'- Do not wrap the output in a code block or add any commentary around it.',
+].join('\n');
+
 export function buildSystemPrompt(basePrompt: string, mode: PromptMode): string {
 	const base = basePrompt.trim();
-	return `${base}\n${mode === 'note' ? NOTE_CONTEXT : SECTION_CONTEXT}`;
+	const context = mode === 'note' ? NOTE_CONTEXT : mode === 'selection' ? SELECTION_CONTEXT : SECTION_CONTEXT;
+	return `${base}\n${context}`;
 }
 
 /**

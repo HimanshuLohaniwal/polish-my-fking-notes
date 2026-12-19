@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { PolishCancelledError, PolishError } from '../src/core/errors';
 import { chunkCacheKey, maxOutputTokensFor, polishContent, type ChunkCache, type PolishProgress } from '../src/core/polisher';
-import { buildSystemPrompt, DEFAULT_SYSTEM_PROMPT, NOTE_CONTEXT, SECTION_CONTEXT, type ChatMessage } from '../src/core/prompt';
+import {
+	buildSystemPrompt,
+	DEFAULT_SYSTEM_PROMPT,
+	NOTE_CONTEXT,
+	SECTION_CONTEXT,
+	SELECTION_CONTEXT,
+	type ChatMessage,
+} from '../src/core/prompt';
 import { createEmptyState, createSectionCache, isAlreadyPolished, markPolished } from '../src/core/state';
 
 function extractBody(userContent: string): string {
@@ -62,6 +69,11 @@ describe('buildSystemPrompt', () => {
 		const sectionPrompt = buildSystemPrompt(DEFAULT_SYSTEM_PROMPT, 'section');
 		expect(sectionPrompt).toContain(SECTION_CONTEXT);
 		expect(sectionPrompt).not.toContain(NOTE_CONTEXT);
+
+		const selectionPrompt = buildSystemPrompt(DEFAULT_SYSTEM_PROMPT, 'selection');
+		expect(selectionPrompt).toContain(SELECTION_CONTEXT);
+		expect(selectionPrompt).not.toContain(NOTE_CONTEXT);
+		expect(selectionPrompt).not.toContain(SECTION_CONTEXT);
 	});
 });
 
@@ -351,5 +363,70 @@ describe('polishContent', () => {
 		expect(result.sentChunks).toBe(1);
 		expect(result.polishedChunks).toBe(0);
 		expect(result.failures).toEqual([]);
+	});
+
+	it('polishes a selected passage in selection mode and keeps protected snippets', async () => {
+		const calls: ChatMessage[][] = [];
+		const result = await polishContent('rough text with [[Link]] and `code`', {
+			title: 'Ignored title',
+			selection: true,
+			systemPrompt: DEFAULT_SYSTEM_PROMPT,
+			signature: 'sig',
+			callModel: async (messages) => {
+				calls.push(messages);
+				const marker = 'Selected passage (Markdown):\n\n';
+				const content = messages[1]?.content ?? '';
+				const body = content.slice(content.indexOf(marker) + marker.length);
+				return `- Polished: ${body.replace('rough', 'clear')}`;
+			},
+		});
+
+		expect(calls).toHaveLength(1);
+		expect(calls[0]?.[0]?.content).toContain(SELECTION_CONTEXT);
+		expect(calls[0]?.[0]?.content).not.toContain(NOTE_CONTEXT);
+		expect(calls[0]?.[1]?.content).toMatch(/^Selected passage \(Markdown\):\n\n/);
+		expect(calls[0]?.[1]?.content).not.toContain('Ignored title');
+		// Protected snippets never reach the model.
+		expect(calls[0]?.[1]?.content).not.toContain('[[Link]]');
+		expect(calls[0]?.[1]?.content).not.toContain('`code`');
+		expect(result.changed).toBe(true);
+		expect(result.failures).toEqual([]);
+		expect(result.content).toBe('- Polished: clear text with [[Link]] and `code`\n');
+	});
+
+	it('uses section context when a long selection is split into parts', async () => {
+		const systems: string[] = [];
+		const longSelection = `${words('first', 150)}\n\n## Next idea\n\n${words('second', 150)}`;
+		const result = await polishContent(longSelection, {
+			title: 'Long selection',
+			selection: true,
+			systemPrompt: DEFAULT_SYSTEM_PROMPT,
+			signature: 'sig',
+			callModel: async (messages) => {
+				systems.push(messages[0]?.content ?? '');
+				return extractBody(messages[1]?.content ?? '');
+			},
+		});
+
+		expect(result.totalChunks).toBe(2);
+		expect(result.sentChunks).toBe(2);
+		expect(systems).toHaveLength(2);
+		for (const system of systems) {
+			expect(system).toContain(SECTION_CONTEXT);
+			expect(system).not.toContain(SELECTION_CONTEXT);
+		}
+	});
+
+	it('reports a selection failure clearly when the model returns nothing useful', async () => {
+		const promise = polishContent('Some rough text', {
+			title: 'Selection',
+			selection: true,
+			systemPrompt: DEFAULT_SYSTEM_PROMPT,
+			signature: 'sig',
+			callModel: async () => '   ',
+		});
+
+		await expect(promise).rejects.toBeInstanceOf(PolishError);
+		await expect(promise).rejects.toThrow(/Could not polish the selection/);
 	});
 });

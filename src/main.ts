@@ -7,6 +7,7 @@ import { hashText } from './core/hash';
 import { isPolishDisabled, splitFrontmatter } from './core/pipeline';
 import { polishContent, type PolishOutcome, type PolishProgress } from './core/polisher';
 import { DEFAULT_SYSTEM_PROMPT } from './core/prompt';
+import { splitSelectionWhitespace, wrapPolishedSelection } from './core/selection';
 import {
 	createEmptyState,
 	createSectionCache,
@@ -25,7 +26,7 @@ const AUTO_ERROR_COOLDOWN_MS = 60_000;
 const STATUS_RESET_MS = 4000;
 
 type StatusState = 'idle' | 'polishing' | 'polished' | 'error';
-type PolishMode = 'auto' | 'manual' | 'force';
+type PolishMode = 'auto' | 'manual' | 'force' | 'selection';
 
 const STATUS_LABELS: Record<StatusState, string> = {
 	idle: 'Polish Notes: idle',
@@ -35,7 +36,7 @@ const STATUS_LABELS: Record<StatusState, string> = {
 };
 
 interface ActiveRun {
-	mode: 'auto' | 'manual';
+	mode: 'auto' | 'manual' | 'selection';
 	token: CancelToken;
 	notePath: string;
 	startedAt: number;
@@ -94,6 +95,20 @@ export default class PolishNotesPlugin extends Plugin {
 			name: 'Re-polish current note (ignore last polished state)',
 			editorCallback: () => {
 				void this.polishActiveNote(true);
+			},
+		});
+		this.addCommand({
+			id: 'polish-selection',
+			name: 'Polish selection',
+			editorCallback: (editor, ctx) => {
+				void this.polishSelection(editor, ctx.file, false);
+			},
+		});
+		this.addCommand({
+			id: 'polish-selection-preview',
+			name: 'Polish selection (preview changes)',
+			editorCallback: (editor, ctx) => {
+				void this.polishSelection(editor, ctx.file, true);
 			},
 		});
 		this.addCommand({
@@ -186,7 +201,7 @@ export default class PolishNotesPlugin extends Plugin {
 		if (!this.settings.autoFormat) {
 			return;
 		}
-		if (this.activeRun?.mode === 'manual') {
+		if (this.activeRun && this.activeRun.mode !== 'auto') {
 			return;
 		}
 		const delay = Math.max(5, this.settings.idleDelaySeconds) * 1000;
@@ -248,7 +263,7 @@ export default class PolishNotesPlugin extends Plugin {
 			new Notice('Open a Markdown note first.');
 			return;
 		}
-		if (this.activeRun?.mode === 'manual') {
+		if (this.activeRun && this.activeRun.mode !== 'auto') {
 			new Notice('Already polishing, hold on a moment.');
 			return;
 		}
@@ -277,8 +292,17 @@ export default class PolishNotesPlugin extends Plugin {
 		await this.runPolish({ mode: force ? 'force' : 'manual', view, file, snapshot });
 	}
 
-	private showProgress(progress: PolishProgress): void {
+	private showProgress(progress: PolishProgress, scope: 'note' | 'selection' = 'note'): void {
 		const position = Math.min(progress.current + 1, progress.total);
+		if (scope === 'selection') {
+			const parts = progress.total > 1 ? ` part ${position}/${progress.total}` : '';
+			this.setStatus(
+				'polishing',
+				`Polish Notes: polishing selection${parts}…`,
+				'Click to cancel. Only the selected text will be changed.',
+			);
+			return;
+		}
 		const cached = progress.cached > 0 ? `, ${progress.cached} cached` : '';
 		this.setStatus(
 			'polishing',
@@ -437,6 +461,168 @@ export default class PolishNotesPlugin extends Plugin {
 				this.activeRun = null;
 			}
 			await this.persistSafely();
+			if (this.pendingAuto && !this.activeRun && this.settings.autoFormat) {
+				this.pendingAuto = false;
+				this.scheduleAutoTimer();
+			}
+		}
+	}
+
+	private async polishSelection(editor: Editor, file: TFile | null, preview: boolean): Promise<void> {
+		const selection = editor.getSelection();
+		if (!selection.trim()) {
+			new Notice('Select the text you want to polish first.');
+			return;
+		}
+		if (isPolishDisabled(editor.getValue())) {
+			new Notice('Polishing is turned off for this note (polish: false in frontmatter).');
+			return;
+		}
+		if (this.activeRun) {
+			new Notice('Already polishing, hold on a moment.');
+			return;
+		}
+
+		const parts = splitSelectionWhitespace(selection);
+		const notePath = file?.path ?? '';
+		const title = file?.basename ?? 'Selection';
+		const from = editor.getCursor('from');
+		const to = editor.getCursor('to');
+		const run: ActiveRun = { mode: 'selection', token: new CancelToken(), notePath, startedAt: Date.now() };
+		this.activeRun = run;
+		this.cancelIdleTimer();
+		this.setStatus('polishing', 'Polish Notes: polishing selection…', 'Click to cancel. Only the selected text will be changed.');
+
+		const makeReport = (status: PolishRunStatus, message: string, extra: Partial<PolishReport> = {}): PolishReport => ({
+			startedAt: run.startedAt,
+			durationMs: Date.now() - run.startedAt,
+			notePath,
+			mode: 'selection',
+			status,
+			totalChunks: 0,
+			cachedChunks: 0,
+			sentChunks: 0,
+			changedChunks: 0,
+			failedChunks: 0,
+			failures: [],
+			message,
+			applied: false,
+			...extra,
+		});
+
+		try {
+			const outcome = await polishContent(parts.core, {
+				title,
+				selection: true,
+				systemPrompt: this.settings.systemPrompt.trim() || DEFAULT_SYSTEM_PROMPT,
+				signature: this.buildSignature(),
+				isStale: () => run.token.isCancelled || editor.getRange(from, to) !== selection,
+				onProgress: (progress) => {
+					this.showProgress(progress, 'selection');
+				},
+				callModel: (messages, maxOutputTokens) =>
+					run.token.race(
+						chatWithOllama(
+							{ baseUrl: this.settings.ollamaUrl, model: this.settings.model, temperature: this.settings.temperature },
+							messages,
+							{ maxOutputTokens, timeoutMs: this.settings.requestTimeoutSeconds * 1000 },
+						),
+					),
+			});
+
+			const stats: Partial<PolishReport> = {
+				totalChunks: outcome.totalChunks,
+				cachedChunks: outcome.cachedChunks,
+				sentChunks: outcome.sentChunks,
+				changedChunks: outcome.polishedChunks,
+				failedChunks: outcome.failedChunks,
+				failures: outcome.failures,
+			};
+
+			if (!outcome.changed) {
+				this.lastReport = makeReport('no-change', 'The selected text was already well formatted; nothing was changed.', stats);
+				this.setStatus('idle');
+				new Notice('No changes needed, the selection is already well formatted.');
+				return;
+			}
+
+			if (editor.getRange(from, to) !== selection) {
+				throw new PolishCancelledError('The selection changed while it was being polished, so the result was discarded.');
+			}
+
+			const replacement = wrapPolishedSelection(parts, outcome.content);
+			const baseReport = makeReport(
+				preview ? 'preview' : 'applied',
+				preview ? 'Preview opened. Changes are applied to the selection only when you click Apply changes.' : 'Selection polished.',
+				stats,
+			);
+			const apply = () => {
+				if (editor.getRange(from, to) !== selection) {
+					new Notice('The selection changed after the preview was created, so it was not applied.', 10_000);
+					return;
+				}
+				this.selfApplying = true;
+				try {
+					editor.replaceRange(replacement, from, to);
+				} finally {
+					window.setTimeout(() => {
+						this.selfApplying = false;
+					}, 0);
+				}
+				this.lastAutoErrorAt = 0;
+				const skippedParts = `${outcome.failedChunks} part${outcome.failedChunks === 1 ? '' : 's'}`;
+				if (outcome.failedChunks > 0) {
+					this.lastReport = {
+						...baseReport,
+						status: 'applied',
+						applied: true,
+						message: `Selection polished, with ${skippedParts} left unchanged. Press Ctrl+Z to undo.`,
+					};
+					this.setStatus('polished', 'Polish Notes: polished (some parts skipped)', outcome.failures.join(' '));
+					new Notice(`Selection polished, with ${skippedParts} left unchanged. Press Ctrl+Z to undo.`, 10_000);
+				} else {
+					this.lastReport = {
+						...baseReport,
+						status: 'applied',
+						applied: true,
+						message: 'Selection polished. Press Ctrl+Z to undo.',
+					};
+					this.setStatus('polished');
+					new Notice('Selection polished. Press Ctrl+Z to undo.');
+				}
+			};
+
+			if (!preview) {
+				apply();
+				return;
+			}
+
+			this.lastReport = baseReport;
+			this.setStatus('idle');
+			const warnings =
+				outcome.failedChunks > 0
+					? [`${outcome.failedChunks} of ${outcome.totalChunks} parts could not be polished and were left unchanged.`]
+					: [];
+			new DiffModal(this.app, selection, replacement, apply, { warnings: [...warnings, ...outcome.failures] }).open();
+		} catch (error) {
+			if (error instanceof PolishCancelledError) {
+				const wasCancelled = run.token.isCancelled;
+				const message = wasCancelled
+					? 'Polishing was cancelled.'
+					: 'The selection changed while it was being polished, so the result was discarded.';
+				this.lastReport = makeReport(wasCancelled ? 'cancelled' : 'stale', message);
+				this.setStatus('idle');
+				new Notice(`Polish Notes: ${message}`, 7000);
+				return;
+			}
+			const message = this.describeError(error);
+			this.lastReport = makeReport('failed', message);
+			this.setStatus('error', 'Polish Notes: error (click for report)', message);
+			new Notice(`Polish Notes: ${message}`, 12_000);
+		} finally {
+			if (this.activeRun === run) {
+				this.activeRun = null;
+			}
 			if (this.pendingAuto && !this.activeRun && this.settings.autoFormat) {
 				this.pendingAuto = false;
 				this.scheduleAutoTimer();

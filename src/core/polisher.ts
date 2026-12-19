@@ -27,6 +27,11 @@ export interface PolishProgress {
 
 export interface PolishOptions {
 	title: string;
+	/**
+	 * True when the input is text selected by the user rather than a whole
+	 * note or a fixed section of one. Uses the selection prompt context.
+	 */
+	selection?: boolean;
 	/** User-editable base instructions (see DEFAULT_SYSTEM_PROMPT). */
 	systemPrompt: string;
 	/** Hash of prompt + model + temperature, used to namespace cache entries. */
@@ -69,10 +74,14 @@ export function maxOutputTokensFor(words: number, single: boolean): number {
 
 function buildChunkMessages(protectedText: string, mode: PromptMode, title: string, systemPrompt: string): ChatMessage[] {
 	const system = buildSystemPrompt(systemPrompt, mode);
-	const user =
-		mode === 'note'
-			? `Note title: ${title}\n\nNote body (Markdown):\n\n${protectedText}`
-			: `Part of a note (Markdown):\n\n${protectedText}`;
+	let user: string;
+	if (mode === 'note') {
+		user = `Note title: ${title}\n\nNote body (Markdown):\n\n${protectedText}`;
+	} else if (mode === 'selection') {
+		user = `Selected passage (Markdown):\n\n${protectedText}`;
+	} else {
+		user = `Part of a note (Markdown):\n\n${protectedText}`;
+	}
 	return [
 		{ role: 'system', content: system },
 		{ role: 'user', content: user },
@@ -113,7 +122,8 @@ export async function polishContent(content: string, options: PolishOptions): Pr
 	}
 
 	const single = total === 1;
-	const mode: PromptMode = single ? 'note' : 'section';
+	const singleMode: PromptMode = options.selection ? 'selection' : 'note';
+	const mode: PromptMode = single ? singleMode : 'section';
 	const basePrompt = options.systemPrompt.trim();
 	const outputs: string[] = [];
 	const failures: string[] = [];
@@ -170,7 +180,8 @@ export async function polishContent(content: string, options: PolishOptions): Pr
 
 			if (polished === null) {
 				failedChunks += 1;
-				failures.push(`Section ${index + 1}: ${lastError}.`);
+				const label = options.selection ? 'Passage' : 'Section';
+				failures.push(`${label} ${index + 1}: ${lastError}.`);
 				polished = original;
 			}
 		}
@@ -190,7 +201,8 @@ export async function polishContent(content: string, options: PolishOptions): Pr
 		throw new PolishCancelledError('Polishing was cancelled.');
 	}
 	if (failedChunks === total) {
-		throw new PolishError(`Could not polish the note: ${failures[0] ?? 'the model returned unusable output'}`);
+		const target = options.selection ? 'selection' : 'note';
+		throw new PolishError(`Could not polish the ${target}: ${failures[0] ?? 'the model returned unusable output'}`);
 	}
 
 	const newBody = `${outputs.filter((text) => text.length > 0).join('\n\n')}\n`;

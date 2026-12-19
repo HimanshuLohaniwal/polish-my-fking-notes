@@ -1,7 +1,7 @@
 {
 	"id": "polish-notes",
 	"name": "Polish Notes",
-	"version": "0.2.1",
+	"version": "0.3.0",
 	"minAppVersion": "1.13.0",
 	"description": "Polish rough Markdown notes into structured academic notes with your local Ollama model, with a diff preview and one-step undo.",
 	"author": "Himanshu Lohaniwal",

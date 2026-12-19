@@ -6,7 +6,7 @@ export interface PolishReport {
 	startedAt: number;
 	durationMs: number;
 	notePath: string;
-	mode: 'auto' | 'manual' | 'force';
+	mode: 'auto' | 'manual' | 'force' | 'selection';
 	status: PolishRunStatus;
 	totalChunks: number;
 	cachedChunks: number;
@@ -31,6 +31,7 @@ const MODE_TEXT: Record<PolishReport['mode'], string> = {
 	auto: 'Automatic (while writing)',
 	manual: 'Manual preview',
 	force: 'Force re-polish',
+	selection: 'Selection polish',
 };
 
 export function formatDuration(durationMs: number): string {

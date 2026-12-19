@@ -16,7 +16,7 @@ export interface PolishNotesSettings {
 export const DEFAULT_SETTINGS: PolishNotesSettings = {
 	ollamaUrl: 'http://localhost:11434',
 	model: 'qwen2.5-coder:7b',
-	autoFormat: true,
+	autoFormat: false,
 	idleDelaySeconds: 20,
 	temperature: 0.1,
 	requestTimeoutSeconds: 120,
@@ -138,7 +138,7 @@ export class PolishNotesSettingTab extends PluginSettingTab {
 				items: [
 					{
 						name: 'Auto-polish while writing',
-						desc: 'Automatically polish the note you are editing after you pause typing. Only sections changed since the last polish are sent to the model. The result can be undone with Ctrl+Z.',
+						desc: 'Automatically polish the whole active note after you pause typing. Off by default: when off, nothing runs until you use a command or shortcut. The result can be undone with Ctrl+Z.',
 						control: { type: 'toggle', key: 'autoFormat' },
 					},
 					{
