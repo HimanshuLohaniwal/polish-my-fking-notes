@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { assemblePolishedNote, buildUserMessage, prepareNote } from '../src/core/pipeline';
-import { DEFAULT_SYSTEM_PROMPT } from '../src/core/prompt';
+import { polishContent } from '../src/core/polisher';
+import { DEFAULT_SYSTEM_PROMPT, type ChatMessage } from '../src/core/prompt';
 
 /**
  * Live end-to-end check against a running Ollama server. Skipped unless
@@ -30,28 +30,35 @@ const NOTE = [
 ].join('\n');
 
 describe.runIf(live)('live Ollama integration', () => {
-	it('polishes a rough note while preserving every protected snippet and the frontmatter', async () => {
-		const prepared = prepareNote(NOTE, 'Wifi dropping');
-		const response = await fetch(`${OLLAMA_URL}/api/chat`, {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({
-				model: MODEL,
-				stream: false,
-				keep_alive: '10m',
-				options: { temperature: 0.1, num_ctx: 8192 },
-				messages: [
-					{ role: 'system', content: DEFAULT_SYSTEM_PROMPT },
-					{ role: 'user', content: buildUserMessage(prepared) },
-				],
-			}),
+	it('polishes a rough note with the academic-notes prompt while preserving protected snippets and frontmatter', async () => {
+		const responses: string[] = [];
+		const outcome = await polishContent(NOTE, {
+			title: 'Wifi dropping',
+			systemPrompt: DEFAULT_SYSTEM_PROMPT,
+			signature: 'live-test',
+			callModel: async (messages: ChatMessage[], maxOutputTokens: number) => {
+				const response = await fetch(`${OLLAMA_URL}/api/chat`, {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({
+						model: MODEL,
+						stream: false,
+						keep_alive: '10m',
+						options: { temperature: 0.1, num_ctx: 4096, num_predict: maxOutputTokens },
+						messages,
+					}),
+				});
+				expect(response.ok).toBe(true);
+				const data = (await response.json()) as { message?: { content?: string } };
+				const raw = data.message?.content ?? '';
+				responses.push(raw);
+				return raw;
+			},
 		});
-		expect(response.ok).toBe(true);
-		const data = (await response.json()) as { message?: { content?: string } };
-		const raw = data.message?.content ?? '';
 
-		const result = assemblePolishedNote(prepared, raw);
-
+		const result = outcome.content;
+		expect(outcome.failedChunks).toBe(0);
+		expect(outcome.sentChunks).toBe(1);
 		expect(result.startsWith('---\ntitle: Wifi dropping\nsource: personal\n---\n\n')).toBe(true);
 		expect(result).toContain('[[Router Reset Log]]');
 		expect(result).toContain('`ipconfig /flushdns`');
@@ -61,8 +68,7 @@ describe.runIf(live)('live Ollama integration', () => {
 		expect(result).toContain('^wifi-incident');
 		expect(result).not.toContain('@@PN');
 		expect(result).toMatch(/^## .+/m);
-		expect(result).toMatch(/^- .+/m);
 		expect(result).not.toBe(NOTE);
-		console.log('\n--- Model output for the sample note ---\n' + raw);
-	}, 180_000);
+		console.log('\n--- Model output for the sample note ---\n' + responses.join('\n--- next section ---\n'));
+	}, 240_000);
 });

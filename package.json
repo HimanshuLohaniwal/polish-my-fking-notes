@@ -1,6 +1,6 @@
 {
 	"name": "polish-notes",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"description": "Local-first AI note formatter for Obsidian, powered by Ollama.",
 	"main": "main.js",
 	"type": "module",

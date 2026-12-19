@@ -7,16 +7,23 @@ const PREFIX: Record<'equal' | 'add' | 'remove', string> = {
 	remove: '-',
 };
 
+export interface DiffModalOptions {
+	/** Sections that could not be polished, shown above the diff. */
+	warnings?: string[];
+}
+
 export class DiffModal extends Modal {
 	private readonly oldText: string;
 	private readonly newText: string;
 	private readonly onApply: () => void;
+	private readonly options: DiffModalOptions;
 
-	constructor(app: App, oldText: string, newText: string, onApply: () => void) {
+	constructor(app: App, oldText: string, newText: string, onApply: () => void, options: DiffModalOptions = {}) {
 		super(app);
 		this.oldText = oldText;
 		this.newText = newText;
 		this.onApply = onApply;
+		this.options = options;
 	}
 
 	onOpen(): void {
@@ -28,6 +35,16 @@ export class DiffModal extends Modal {
 			text: 'Review the changes below, then apply or cancel. Applying can be undone with Ctrl+Z.',
 			cls: 'polish-notes-diff-hint',
 		});
+
+		const warnings = this.options.warnings ?? [];
+		if (warnings.length > 0) {
+			const warningEl = contentEl.createDiv({ cls: 'polish-notes-diff-warning' });
+			warningEl.createEl('strong', { text: 'Some parts of the note were skipped:' });
+			const list = warningEl.createEl('ul');
+			for (const warning of warnings) {
+				list.createEl('li', { text: warning });
+			}
+		}
 
 		const lines = diffLines(this.oldText, this.newText);
 		const diffEl = contentEl.createDiv({ cls: 'polish-notes-diff' });

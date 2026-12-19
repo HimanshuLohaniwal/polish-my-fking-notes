@@ -52,6 +52,14 @@ describe('protectMarkdown', () => {
 		expect(restored.unexpected).toEqual([]);
 	});
 
+	it('protects thematic breaks so horizontal rules are kept as they are', () => {
+		const input = 'above\n---\nbelow\n***\n___\nend';
+		const { text, originals } = protectMarkdown(input);
+
+		expect(text).toBe(`above\n${tokenFor(0)}\nbelow\n${tokenFor(1)}\n${tokenFor(2)}\nend`);
+		expect(originals).toEqual(['---', '***', '___']);
+	});
+
 	it('does not treat headings, word-internal hashes or plain text as protected snippets', () => {
 		const input = ['# Heading', '## Subheading', 'I write C# code', 'That is 100% fine', 'A plain paragraph.'].join('\n');
 		const { text, originals } = protectMarkdown(input);

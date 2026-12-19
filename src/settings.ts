@@ -9,6 +9,7 @@ export interface PolishNotesSettings {
 	autoFormat: boolean;
 	idleDelaySeconds: number;
 	temperature: number;
+	requestTimeoutSeconds: number;
 	systemPrompt: string;
 }
 
@@ -18,8 +19,38 @@ export const DEFAULT_SETTINGS: PolishNotesSettings = {
 	autoFormat: true,
 	idleDelaySeconds: 20,
 	temperature: 0.1,
+	requestTimeoutSeconds: 120,
 	systemPrompt: DEFAULT_SYSTEM_PROMPT,
 };
+
+function clampNumber(value: unknown, min: number, max: number, fallback: number): number {
+	if (typeof value !== 'number' || !Number.isFinite(value)) {
+		return fallback;
+	}
+	return Math.min(max, Math.max(min, value));
+}
+
+/**
+ * Merges stored settings with defaults and clamps values that may be stale or
+ * hand-edited in data.json.
+ */
+export function sanitizeSettings(stored: unknown): PolishNotesSettings {
+	const source = (stored && typeof stored === 'object' ? stored : {}) as Partial<PolishNotesSettings>;
+	const ollamaUrl =
+		typeof source.ollamaUrl === 'string' && source.ollamaUrl.trim().length > 0 ? source.ollamaUrl.trim() : DEFAULT_SETTINGS.ollamaUrl;
+	const model = typeof source.model === 'string' && source.model.trim().length > 0 ? source.model.trim() : DEFAULT_SETTINGS.model;
+	const systemPrompt =
+		typeof source.systemPrompt === 'string' && source.systemPrompt.trim().length > 0 ? source.systemPrompt : DEFAULT_SYSTEM_PROMPT;
+	return {
+		ollamaUrl,
+		model,
+		autoFormat: source.autoFormat === undefined ? DEFAULT_SETTINGS.autoFormat : Boolean(source.autoFormat),
+		idleDelaySeconds: clampNumber(source.idleDelaySeconds, 5, 60, DEFAULT_SETTINGS.idleDelaySeconds),
+		temperature: clampNumber(source.temperature, 0, 1, DEFAULT_SETTINGS.temperature),
+		requestTimeoutSeconds: clampNumber(source.requestTimeoutSeconds, 30, 600, DEFAULT_SETTINGS.requestTimeoutSeconds),
+		systemPrompt,
+	};
+}
 
 /**
  * Declarative settings tab (Obsidian 1.13+). Controls are bound to keys on
@@ -91,7 +122,7 @@ export class PolishNotesSettingTab extends PluginSettingTab {
 											const suffix = installed ? '' : ` "${this.plugin.settings.model}" is not in that list.`;
 											new Notice(`Connected to Ollama. Installed models: ${models.join(', ')}.${suffix}`);
 										} catch (error) {
-											new Notice(error instanceof Error ? error.message : String(error));
+											new Notice(error instanceof Error ? error.message : String(error), 10_000);
 										} finally {
 											button.setDisabled(false);
 										}
@@ -107,7 +138,7 @@ export class PolishNotesSettingTab extends PluginSettingTab {
 				items: [
 					{
 						name: 'Auto-polish while writing',
-						desc: 'Automatically polish the active note after you pause typing. The result can be undone with Ctrl+Z.',
+						desc: 'Automatically polish the note you are editing after you pause typing. Only sections changed since the last polish are sent to the model. The result can be undone with Ctrl+Z.',
 						control: { type: 'toggle', key: 'autoFormat' },
 					},
 					{
@@ -134,6 +165,18 @@ export class PolishNotesSettingTab extends PluginSettingTab {
 							displayFormat: (value) => value.toFixed(2),
 						},
 					},
+					{
+						name: 'Request timeout',
+						desc: 'Abandon a section if the model has not answered in this time. Raise it if your computer is slow.',
+						control: {
+							type: 'slider',
+							key: 'requestTimeoutSeconds',
+							min: 30,
+							max: 600,
+							step: 10,
+							displayFormat: (value) => `${value} seconds`,
+						},
+					},
 				],
 			},
 			{
@@ -142,16 +185,16 @@ export class PolishNotesSettingTab extends PluginSettingTab {
 				items: [
 					{
 						name: 'Formatting instructions',
-						desc: 'System prompt sent to the model with every note. Tokens like @@PN0@@ stand for protected snippets and must be left untouched.',
-						control: { type: 'textarea', key: 'systemPrompt', rows: 14 },
+						desc: 'System prompt sent to the model with every note. Tokens like @@PN0@@ stand for protected snippets and must be left untouched. The note context is added automatically.',
+						control: { type: 'textarea', key: 'systemPrompt', rows: 16 },
 					},
 					{
 						name: 'Reset instructions',
-						desc: 'Restore the default formatting instructions.',
+						desc: 'Restore the default academic note formatting instructions.',
 						render: (setting) => {
 							setting
 								.setName('Reset instructions')
-								.setDesc('Restore the default formatting instructions.')
+								.setDesc('Restore the default academic note formatting instructions.')
 								.addButton((button) =>
 									button.setButtonText('Reset to default').onClick(async () => {
 										this.plugin.settings.systemPrompt = DEFAULT_SYSTEM_PROMPT;

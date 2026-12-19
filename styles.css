@@ -1,4 +1,13 @@
-/* Polish Notes: diff preview modal */
+/* Polish Notes: status bar, diff preview and report modals */
+
+.status-bar-item[data-polish-state='polishing'] {
+	cursor: pointer;
+}
+
+.status-bar-item[data-polish-state='error'] {
+	color: var(--text-error);
+	cursor: pointer;
+}
 
 .modal:has(.polish-notes-diff-modal) {
 	width: min(900px, 92vw);
@@ -11,6 +20,20 @@
 .polish-notes-diff-hint {
 	color: var(--text-muted);
 	margin-top: 0;
+}
+
+.polish-notes-diff-warning {
+	border: 1px solid var(--background-modifier-border);
+	border-left: 3px solid var(--text-warning);
+	border-radius: var(--radius-s);
+	padding: 8px 12px;
+	margin-bottom: 10px;
+	color: var(--text-normal);
+}
+
+.polish-notes-diff-warning ul {
+	margin: 4px 0 0;
+	padding-left: 20px;
 }
 
 .polish-notes-diff {
@@ -57,4 +80,31 @@
 	width: 100%;
 	font-family: var(--font-monospace);
 	font-size: var(--font-ui-small);
+}
+
+/* Last polish report modal */
+
+.polish-notes-report-table {
+	width: 100%;
+	border-collapse: collapse;
+	margin-bottom: 12px;
+	font-size: var(--font-ui-small);
+}
+
+.polish-notes-report-table th {
+	text-align: left;
+	vertical-align: top;
+	white-space: nowrap;
+	padding: 4px 12px 4px 0;
+	color: var(--text-muted);
+	font-weight: var(--font-medium);
+}
+
+.polish-notes-report-table td {
+	padding: 4px 0;
+	word-break: break-word;
+}
+
+.polish-notes-report-message {
+	margin-top: 0;
 }

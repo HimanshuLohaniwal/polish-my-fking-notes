@@ -1,10 +1,9 @@
+import { PolishError } from './errors';
 import { protectMarkdown, restoreMarkdown } from './protect';
 import { stripOuterCodeFence } from './prompt';
 
-/**
- * Error with a message that is safe to show directly to the user.
- */
-export class PolishError extends Error {}
+export { PolishError } from './errors';
+export { countWords } from './chunks';
 
 export interface SplitNote {
 	frontmatter: string | null;
@@ -33,11 +32,6 @@ export function isPolishDisabled(content: string): boolean {
 		return false;
 	}
 	return /(^|\n)[ \t]*polish[ \t]*:[ \t]*(false|no|off)[ \t]*(\n|$)/i.test(frontmatter);
-}
-
-export function countWords(text: string): number {
-	const matches = text.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu);
-	return matches ? matches.length : 0;
 }
 
 export interface PreparedNote {

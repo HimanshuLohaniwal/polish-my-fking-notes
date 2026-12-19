@@ -91,6 +91,13 @@ export function protectMarkdown(input: string): ProtectedText {
 			continue;
 		}
 
+		// Thematic breaks (horizontal rules) on their own line.
+		if (/^ {0,3}(?:-{3,}|\*{3,}|_{3,})[ \t]*$/.test(line)) {
+			outputLines.push(stash(line));
+			index += 1;
+			continue;
+		}
+
 		outputLines.push(protectInline(line, stash));
 		index += 1;
 	}
