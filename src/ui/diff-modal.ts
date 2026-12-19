@@ -27,6 +27,7 @@ export class DiffModal extends Modal {
 	}
 
 	onOpen(): void {
+		this.modalEl.addClass('polish-notes-diff-modal-container');
 		const { contentEl } = this;
 		contentEl.empty();
 		contentEl.addClass('polish-notes-diff-modal');

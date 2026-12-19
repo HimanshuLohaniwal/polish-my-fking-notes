@@ -64,7 +64,7 @@ npm install        # install dependencies
 npm run dev        # watch + rebuild main.js on change
 npm run build      # type-check + production build
 npm run test       # run the Vitest suite (86 unit tests)
-npm run lint       # ESLint with eslint-plugin-obsidianmd
+npm run lint       # ESLint (eslint-plugin-obsidianmd) + Stylelint (stylelint-config-obsidianmd)
 ```
 
 Live end-to-end check against your own Ollama (takes ~20–60 s on CPU):
@@ -106,6 +106,7 @@ src/
     pipeline.ts        Frontmatter split, prepare/assemble helpers, opt-out flag
 tests/                 Vitest suites for the core modules + optional live Ollama test
 styles.css             Status bar, diff modal and report modal styling
+.stylelintrc.json      Official Obsidian CSS rules used when linting styles.css
 ```
 
 ### How a polish pass works
@@ -161,7 +162,7 @@ polish: false
 ## Quality checks
 
 - `npm run test` — 86 unit tests covering protection/restoration, section chunking, incremental state/cache, retries, cancellation, minimal edits, diffing, frontmatter handling and the polish pipeline; plus an opt-in live Ollama test.
-- `npm run lint` — official `eslint-plugin-obsidianmd` recommended rules.
+- `npm run lint` — official `eslint-plugin-obsidianmd` recommended rules for TypeScript, plus `stylelint-config-obsidianmd` for `styles.css` (the same CSS rules used by the community review).
 - GitHub Actions: `.github/workflows/ci.yml` (lint, test, build on every push/PR) and `.github/workflows/release.yml` (builds and drafts a GitHub release on version tags; bump with `npm version patch|minor|major`).
 
 ## Roadmap

@@ -9,7 +9,7 @@
 	cursor: pointer;
 }
 
-.modal:has(.polish-notes-diff-modal) {
+.modal.polish-notes-diff-modal-container {
 	width: min(900px, 92vw);
 }
 
@@ -52,15 +52,15 @@
 	gap: 8px;
 	padding: 1px 12px;
 	white-space: pre-wrap;
-	word-break: break-word;
+	overflow-wrap: anywhere;
 }
 
 .polish-notes-diff-line.is-add {
-	background: rgba(46, 160, 67, 0.16);
+	background-color: color-mix(in srgb, var(--color-green) 16%, transparent);
 }
 
 .polish-notes-diff-line.is-remove {
-	background: rgba(248, 81, 73, 0.16);
+	background-color: color-mix(in srgb, var(--color-red) 16%, transparent);
 }
 
 .polish-notes-diff-line.is-equal {
@@ -102,7 +102,7 @@
 
 .polish-notes-report-table td {
 	padding: 4px 0;
-	word-break: break-word;
+	overflow-wrap: anywhere;
 }
 
 .polish-notes-report-message {
